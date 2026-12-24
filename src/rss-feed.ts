@@ -45,9 +45,30 @@ export async function fetchChangelogFeed(
   return parseRssFeed(xml)
 }
 
-function fetchXml(url: string): Promise<string> {
+const MAX_REDIRECTS = 5
+
+function fetchXml(
+  url: string,
+  redirectsLeft: number = MAX_REDIRECTS
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, (res) => {
+      const location = res.headers?.location
+      if (location && [301, 302, 303, 307, 308].includes(res.statusCode ?? 0)) {
+        // Discard the redirect body so the socket is released
+        res.resume()
+        if (redirectsLeft <= 0) {
+          reject(new Error('Failed to fetch feed: too many redirects'))
+          return
+        }
+        // Location may be relative; an async wrapper turns a malformed URL or
+        // unsupported protocol into a rejection
+        const follow = async (): Promise<string> =>
+          fetchXml(new URL(location, url).toString(), redirectsLeft - 1)
+        follow().then(resolve, reject)
+        return
+      }
+
       if (res.statusCode !== 200) {
         reject(new Error(`Failed to fetch feed: ${res.statusCode}`))
         return

@@ -21,7 +21,7 @@ inputs:
   feed-url:
     description: 'URL to the GitHub Changelog RSS feed'
     required: false
-    default: 'https://github.blog/changelog/feed/'
+    default: 'https://blog.github.com/changelog/feed/'
 
 outputs:
   issues-created:
