@@ -40974,9 +40974,24 @@ async function fetchChangelogFeed(feedUrl) {
     const xml = await fetchXml(feedUrl);
     return parseRssFeed(xml);
 }
-function fetchXml(url) {
+const MAX_REDIRECTS = 5;
+function fetchXml(url, redirectsLeft = MAX_REDIRECTS) {
     return new Promise((resolve, reject) => {
         const req = external_https_.get(url, (res) => {
+            const location = res.headers?.location;
+            if (location && [301, 302, 303, 307, 308].includes(res.statusCode ?? 0)) {
+                // Discard the redirect body so the socket is released
+                res.resume();
+                if (redirectsLeft <= 0) {
+                    reject(new Error('Failed to fetch feed: too many redirects'));
+                    return;
+                }
+                // Location may be relative; an async wrapper turns a malformed URL or
+                // unsupported protocol into a rejection
+                const follow = async () => fetchXml(new URL(location, url).toString(), redirectsLeft - 1);
+                follow().then(resolve, reject);
+                return;
+            }
             if (res.statusCode !== 200) {
                 reject(new Error(`Failed to fetch feed: ${res.statusCode}`));
                 return;

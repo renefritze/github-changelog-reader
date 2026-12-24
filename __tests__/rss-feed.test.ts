@@ -144,6 +144,50 @@ describe('RSS Feed', () => {
     await expect(promise).rejects.toThrow('Failed to fetch feed: 404')
   })
 
+  test('follows redirects, including relative ones', async () => {
+    const redirect = (location: string) => ({
+      statusCode: 301,
+      headers: { location },
+      resume: jest.fn()
+    })
+    const responses = [
+      redirect('https://blog.github.com/changelog/feed/'),
+      redirect('/changelog/rss/'),
+      mockResponse
+    ]
+    ;(https.get as jest.Mock).mockImplementation((url, callback) => {
+      callback(responses.shift())
+      return mockRequest
+    })
+
+    const promise = fetchChangelogFeed('https://github.blog/changelog/feed/')
+    mockResponse.dataCallback(
+      Buffer.from(
+        '<rss><channel><item><title>Moved</title><guid>1</guid></item></channel></rss>'
+      )
+    )
+    mockResponse.endCallback()
+
+    const result = await promise
+    expect(result[0].title).toBe('Moved')
+    expect((https.get as jest.Mock).mock.calls.map(([url]) => url)).toEqual([
+      'https://github.blog/changelog/feed/',
+      'https://blog.github.com/changelog/feed/',
+      'https://blog.github.com/changelog/rss/'
+    ])
+  })
+
+  test('gives up after too many redirects', async () => {
+    mockResponse.statusCode = 302
+    mockResponse.headers = { location: 'https://example.com/loop' }
+    mockResponse.resume = jest.fn()
+
+    await expect(
+      fetchChangelogFeed('https://example.com/loop')
+    ).rejects.toThrow('too many redirects')
+    expect(https.get).toHaveBeenCalledTimes(6)
+  })
+
   test('handles invalid XML', async () => {
     const mockXml =
       'Some text before XML <?xml version="1.0" encoding="UTF-8"?><rss></rss>'

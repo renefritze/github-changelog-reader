@@ -59,7 +59,7 @@ jobs:
 | `label` | Label to add to created issues | No | `changelog` |
 | `store-location` | File path to store the last processed entry ID | No | `.github/last-changelog-guid.txt` |
 | `issue-title-prefix` | Prefix for issue titles | No | `GitHub Changelog: ` |
-| `feed-url` | URL to the GitHub Changelog RSS feed | No | `https://github.blog/changelog/feed/` |
+| `feed-url` | URL to the GitHub Changelog RSS feed | No | `https://blog.github.com/changelog/feed/` |
 
 ## Outputs
 
